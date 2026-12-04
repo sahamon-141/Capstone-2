@@ -264,5 +264,47 @@
         "DDoS-UDP_Flood": 48
       }
     }
+  },
+  "open_set": {
+    "IATFCM-RF": {
+      "accuracy": 0.9353070175438597,
+      "macro_f1": 0.9416794253979098,
+      "unknown_f1": 0.8252148997134671,
+      "known_windows_flagged_unknown": 61,
+      "known_windows": 1680,
+      "unseen_windows": 144
+    },
+    "IATFCM-INT8": {
+      "accuracy": 0.7099780701754386,
+      "macro_f1": 0.6788924304380124,
+      "unknown_f1": 0.7783783783783784,
+      "known_windows_flagged_unknown": 82,
+      "known_windows": 1680,
+      "unseen_windows": 144
+    },
+    "HFF-XGB": {
+      "accuracy": 0.9067982456140351,
+      "macro_f1": 0.9334066825111287,
+      "unknown_f1": 0.0,
+      "known_windows_flagged_unknown": 0,
+      "known_windows": 1680,
+      "unseen_windows": 144
+    },
+    "PP-TTF (cls)": {
+      "accuracy": 0.8294956140350878,
+      "macro_f1": 0.8457276155390712,
+      "unknown_f1": 0.0,
+      "known_windows_flagged_unknown": 0,
+      "known_windows": 1680,
+      "unseen_windows": 144
+    },
+    "DNN-KDQ": {
+      "accuracy": 0.5992324561403509,
+      "macro_f1": 0.5633121034472686,
+      "unknown_f1": 0.0,
+      "known_windows_flagged_unknown": 0,
+      "known_windows": 1680,
+      "unseen_windows": 144
+    }
   }
 }

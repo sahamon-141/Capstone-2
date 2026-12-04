@@ -13,6 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 
 from ids.config import METRICS_DIR
 
@@ -22,12 +23,14 @@ PALETTE = ["#4472c4", "#ed7d31", "#a5a5a5", "#ffc000", "#5b9bd5", "#70ad47"]
 GREEN = "#70ad47"
 
 
-def grouped(ax, groups, series, values, ylabel, ylim=(0, 105), fmt="{:.0f}", colors=None, label_bars=False):
+def grouped(ax, groups, series, values, ylabel, ylim=(0, 105), fmt="{:.0f}", colors=None, label_bars=False,
+            hatched=()):
     n = len(series); w = 0.8 / n; x = np.arange(len(groups))
     colors = colors or PALETTE
     for i, s in enumerate(series):
         v = values[s]
-        bars = ax.bar(x + (i - (n - 1) / 2) * w, v, w, label=s, color=colors[i % len(colors)], edgecolor="white", lw=0.5)
+        bars = ax.bar(x + (i - (n - 1) / 2) * w, v, w, label=s, color=colors[i % len(colors)], edgecolor="white", lw=0.5,
+                      hatch="////" if s in hatched else None)
         if label_bars:
             for b, val in zip(bars, v):
                 ax.text(b.get_x() + b.get_width() / 2, b.get_height() + ylim[1] * 0.01, fmt.format(val),
@@ -50,14 +53,17 @@ def main():
     share_lbl = [f"{int(float(s) * 100)}%" for s in shares]
     det = C["detection"]
     det_methods = ["DT-3sigma", "SAE-PSVM", "PP-TTF", "IATFCM"]
-    det_names = {"DT-3sigma": "DT-3σ", "SAE-PSVM": "SAE-PSVM", "PP-TTF": "PP-TTF", "IATFCM": "IATFCM"}
+    # Hatched bars: supervised detectors, trained with labelled windows of the test's attack types.
+    det_names = {"DT-3sigma": "DT-3σ (label-free)", "SAE-PSVM": "SAE-PSVM (supervised)",
+                 "PP-TTF": "PP-TTF (supervised)", "IATFCM": "IATFCM (label-free)"}
     det_cols = [PALETTE[0], PALETTE[1], PALETTE[2], GREEN]
+    sup = {det_names["SAE-PSVM"], det_names["PP-TTF"]}
 
     # ---- Fig: detection rate vs attack share --------------------------------------------
     fig, ax = plt.subplots(figsize=(8.5, 3.8))
     grouped(ax, share_lbl, [det_names[m] for m in det_methods],
             {det_names[m]: pct(det[m]["recall_by_share"], shares) for m in det_methods},
-            "Attack windows detected (%)", colors=det_cols)
+            "Attack windows detected (%)", colors=det_cols, hatched=sup)
     ax.set_xlabel("Share of attack records in the window")
     save(fig, "fig_cmp_detection_by_share.png")
 
@@ -66,7 +72,7 @@ def main():
     mets = [("precision", "Precision"), ("recall", "Recall"), ("f1", "F1-score"), ("fpr", "False-positive rate")]
     grouped(ax, [m[1] for m in mets], [det_names[m] for m in det_methods],
             {det_names[m]: [100 * det[m][k] for k, _ in mets] for m in det_methods}, "%", colors=det_cols,
-            label_bars=True, fmt="{:.1f}")
+            label_bars=True, fmt="{:.1f}", hatched=sup)
     save(fig, "fig_cmp_detection_metrics.png")
 
     # ---- Fig: detection by family incl. unseen Mirai ---------------------------------------
@@ -75,7 +81,7 @@ def main():
     fig, ax = plt.subplots(figsize=(9.5, 3.8))
     grouped(ax, fam_lbl, [det_names[m] for m in det_methods],
             {det_names[m]: [100 * det[m]["recall_by_family"].get(f, 0) for f in fams] for m in det_methods},
-            "Attack windows detected (%)", colors=det_cols)
+            "Attack windows detected (%)", colors=det_cols, hatched=sup)
     save(fig, "fig_cmp_detection_family.png")
 
     # ---- Fig: classification accuracy vs share --------------------------------------------
@@ -99,6 +105,38 @@ def main():
             {cls_names[m]: [100 * cls[m][k] for k, _ in mets] for m in cls_methods}, "%", colors=cls_cols,
             label_bars=True, fmt="{:.1f}")
     save(fig, "fig_cmp_classification_metrics.png")
+
+    # ---- Fig: open-world classification (unseen windows must be labelled Unknown) ----------
+    if "open_set" in C:
+        o = C["open_set"]
+        mets = [("accuracy", "Open-set accuracy"), ("macro_f1", "Open-set macro-F1"),
+                ("unknown_f1", "F1-score of the\nUnknown label")]
+        fig, ax = plt.subplots(figsize=(8.5, 3.8))
+        grouped(ax, [m[1] for m in mets], [cls_names[m] for m in cls_methods],
+                {cls_names[m]: [100 * o[m][k] for k, _ in mets] for m in cls_methods}, "%", colors=cls_cols,
+                label_bars=True, fmt="{:.1f}", ylim=(0, 110))
+        save(fig, "fig_cmp_open_set.png")
+
+    # ---- Fig: what each classifier answered for the unseen Mirai windows ------------------
+    pw = pd.read_csv(METRICS_DIR / "comparison_per_window.csv")
+    mi = pw[pw.held_out]
+    fig, ax = plt.subplots(figsize=(8.5, 3.2))
+    for i, m in enumerate(cls_methods):
+        lab = mi[m].astype(str)
+        unk = lab.str.startswith("Unknown")
+        u = 100 * unk.mean()
+        ax.barh(i, u, color=GREEN, label="Recognised as unknown (correct)" if i == 0 else None)
+        ax.barh(i, 100 - u, left=u, color=PALETTE[1], label="Given a known class label (wrong)" if i == 0 else None)
+        if u < 100:
+            top = lab[~unk].value_counts().head(2)
+            ax.text(u + 1.5, i, "mostly " + ", ".join(f"{c} ({n})" for c, n in top.items()),
+                    va="center", fontsize=7, color="white")
+        else:
+            ax.text(98.5, i, f"all {len(lab)} windows", va="center", ha="right", fontsize=7.5, color="white")
+    ax.set_yticks(range(len(cls_methods)), [cls_names[m] for m in cls_methods])
+    ax.set_xlim(0, 100); ax.set_xlabel(f"Unseen Mirai windows (%, n = {len(mi)})")
+    ax.legend(fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.5, 1.2), frameon=False)
+    save(fig, "fig_cmp_mirai_answers.png")
 
     # ---- Fig: computational cost ----------------------------------------------------------
     R = C["resources"]

@@ -1,0 +1,307 @@
+{
+ "toc": [
+  [
+   1,
+   "CHAPTER 1",
+   "INTRODUCTION"
+  ],
+  [
+   2,
+   "1.1",
+   "Objectives"
+  ],
+  [
+   2,
+   "1.2",
+   "Background and Literature Survey"
+  ],
+  [
+   3,
+   "1.2.1",
+   "Motivation"
+  ],
+  [
+   2,
+   "1.3",
+   "Organization of the Report"
+  ],
+  [
+   1,
+   "CHAPTER 2",
+   "IATFCM: PROPOSED SYSTEM"
+  ],
+  [
+   2,
+   "2.1",
+   "Proposed System"
+  ],
+  [
+   2,
+   "2.2",
+   "Dataset"
+  ],
+  [
+   2,
+   "2.3",
+   "Working Methodology"
+  ],
+  [
+   3,
+   "2.3.1",
+   "Module 1: IAT-based fuzzy anomaly detection"
+  ],
+  [
+   3,
+   "2.3.2",
+   "Module 2: quantized multiclass attack identification"
+  ],
+  [
+   3,
+   "2.3.3",
+   "Module 3: attack-specific mitigation and verification"
+  ],
+  [
+   2,
+   "2.4",
+   "System Details"
+  ],
+  [
+   3,
+   "2.4.1",
+   "Software Details"
+  ],
+  [
+   3,
+   "2.4.2",
+   "Hardware Details"
+  ],
+  [
+   1,
+   "CHAPTER 3",
+   "COST ANALYSIS"
+  ],
+  [
+   2,
+   "3.1",
+   "Latency and model size of the compared algorithms"
+  ],
+  [
+   1,
+   "CHAPTER 4",
+   "RESULTS AND DISCUSSIONS"
+  ],
+  [
+   2,
+   "4.1",
+   "Ablation Study"
+  ],
+  [
+   3,
+   "4.1.1",
+   "Inputs and rules of Module 1"
+  ],
+  [
+   3,
+   "4.1.2",
+   "Voting, zero-day check and quantization in Module 2"
+  ],
+  [
+   3,
+   "4.1.3",
+   "Escalation, verification and collateral damage in Module 3"
+  ],
+  [
+   3,
+   "4.1.4",
+   "Gating by Module 1"
+  ],
+  [
+   2,
+   "4.2",
+   "Experimental Setup"
+  ],
+  [
+   2,
+   "4.3",
+   "Detection Performance"
+  ],
+  [
+   2,
+   "4.4",
+   "Detection and Recognition of Unseen Attacks"
+  ],
+  [
+   2,
+   "4.5",
+   "Multiclass Classification Performance"
+  ],
+  [
+   2,
+   "4.6",
+   "Mitigation Performance"
+  ],
+  [
+   2,
+   "4.7",
+   "Comparison with Published Results"
+  ],
+  [
+   2,
+   "4.8",
+   "Discussion and Limitations"
+  ],
+  [
+   1,
+   "CHAPTER 5",
+   "CONCLUSION AND FUTURE WORK"
+  ],
+  [
+   2,
+   "5.1",
+   "Conclusion"
+  ],
+  [
+   2,
+   "5.2",
+   "Future Work"
+  ],
+  [
+   1,
+   "CHAPTER 6",
+   "APPENDIX"
+  ],
+  [
+   1,
+   "7",
+   "References"
+  ]
+ ],
+ "figs": [
+  [
+   "1.1",
+   "IoT network attack landscape and potential impact of cyberattacks."
+  ],
+  [
+   "1.2",
+   "Illustration of Packet Inter-Arrival Time (IAT) and sliding windows over consecutive IAT values."
+  ],
+  [
+   "2.1",
+   "Workflow of the IATFCM algorithm. Module 1 checks every window, only suspicious or attack windows reach Module 2, and Module 3 applies the policy-based or shape-based action and verifies it with Module 1."
+  ],
+  [
+   "2.2",
+   "Membership functions of the fuzzy inputs \u000eCV\u0003t\u0004\u000f, \u000eR\u0303\u0003t\u0004\u000f, \u000eD\u0003t\u0004\u000f, \u000eB\u0003t\u0004\u000f and the output attack risk \u000eA\u0003t\u0004\u000f with the Normal, Suspicious and Attack zones."
+  ],
+  [
+   "3.1",
+   "(a) Inference latency per window of 20 records and (b) model size of each algorithm; detection methods are left of the dotted line, classifiers right of it."
+  ],
+  [
+   "4.1",
+   "Ablation of Module 1: recall, precision, F1-score, false-positive rate and detection of the unseen Mirai windows for five versions of the detector."
+  ],
+  [
+   "4.2",
+   "Ablation of Module 2: (a) window accuracy of the plain majority vote and the attack-vote rule against the share of attack records; (b) unseen Mirai windows flagged as unknown and known attack windows wrongly flagged, for no check, the maximum softmax probability (MSP) and the nearest-neighbour distance."
+  ],
+  [
+   "4.3",
+   "Ablation of Module 3: (a) attacks resolved with the full escalation ladder and with the first action only; (b) legitimate records dropped by targeted filtering and by dropping the whole flagged window."
+  ],
+  [
+   "4.4",
+   "Attack windows detected by DT-3\u000e\u03c3\u000f, SAE-PSVM, PP-TTF and IATFCM for attack shares of 50\u2013100% of the window."
+  ],
+  [
+   "4.5",
+   "Precision, recall, F1-score and false-positive rate of the detection stage of each algorithm."
+  ],
+  [
+   "4.6",
+   "Attack windows detected for each attack family, including the unseen Mirai family."
+  ],
+  [
+   "4.7",
+   "Windows of the known classes classified correctly by PP-TTF, DNN-KDQ, HFF-XGB and the INT8 and Random Forest classifiers of IATFCM, for attack shares of 50\u2013100%."
+  ],
+  [
+   "4.8",
+   "Accuracy, macro-F1 and family accuracy on the known classes, and the share of unseen Mirai windows recognised as unknown."
+  ],
+  [
+   "4.9",
+   "Normalised attack-family confusion matrix of the Random Forest of IATFCM on the test records."
+  ],
+  [
+   "4.10",
+   "Per-class F1-score of the Random Forest of IATFCM on the test records."
+  ],
+  [
+   "4.11",
+   "Share of windows resolved after mitigation (risk below 0.35) and share of plans started automatically, for each policy family."
+  ],
+  [
+   "4.12",
+   "Module 1 decisions for the 390 windows of the end-to-end stream; only suspicious and attack windows reach Module 2."
+  ]
+ ],
+ "tabs": [
+  [
+   "1.1",
+   "Summary of the related works and their short names (: addressed, \u2013: not addressed)."
+  ],
+  [
+   "2.1",
+   "Symbols used in IATFCM."
+  ],
+  [
+   "2.2",
+   "CICIoT2023 records used in this work, by attack family."
+  ],
+  [
+   "2.3",
+   "The 46 CICIoT2023 features and their use in IATFCM."
+  ],
+  [
+   "2.4",
+   "Membership functions of the fuzzy inputs and output of Module 1."
+  ],
+  [
+   "2.5",
+   "Fuzzy rule base of Module 1."
+  ],
+  [
+   "2.6",
+   "Policy families and escalation ladders of Module 3 (assumed efficacy of each action in brackets)."
+  ],
+  [
+   "2.7",
+   "Shape-based containment for unseen attacks (Eq. (2.10))."
+  ],
+  [
+   "3.1",
+   "Features, model size and latency of the compared algorithms."
+  ],
+  [
+   "4.1",
+   "Ablation of the inputs and rules of Module 1 on 1,824 test windows (%)."
+  ],
+  [
+   "4.2",
+   "Effect of the Module 1 gate on an end-to-end stream of 390 windows (230 benign)."
+  ],
+  [
+   "4.3",
+   "Existing algorithms re-implemented for the comparison."
+  ],
+  [
+   "4.4",
+   "Mitigation results per policy family (645-window evaluation driven by Module 2 predictions)."
+  ],
+  [
+   "4.5",
+   "Results reported by the existing works (from their papers) and by IATFCM."
+  ]
+ ]
+}

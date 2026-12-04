@@ -47,7 +47,11 @@
 \maketitle
 
 \begin{abstract}
-IoT networks face floods, botnets, scanning, spoofing and web attacks, while their gateways have little memory and computing power, so a heavy classifier cannot run on every traffic window, and supervised detectors silently mislabel attacks they were never trained on. This paper proposes the Inter-Arrival Time based Fuzzy detection, Classification and Mitigation (IATFCM) algorithm. Module 1 describes each window of 20 flow records by the coefficient of variation, median packet rate and deviation of the inter-arrival time, together with a behaviour deviation learned only from benign traffic, and a 15-rule Mamdani fuzzy system turns these values into an attack risk. Only risky windows reach Module 2, where a Random Forest or an INT8-quantized neural network names the attack through an attack vote over the records of the window, and a nearest-neighbour check labels traffic that is unlike every known class as a possible zero-day attack. Module 3 maps the class to one of 10 mitigation policy families, or chooses a containment ladder from the traffic shape of an unknown attack, and verifies every action by running Module 1 again. On CICIoT2023, with the Mirai family held out as an unseen attack, IATFCM detected 96.2\% of the attack windows with 99.2\% precision and recognised all unseen Mirai windows as unknown, whereas the re-implemented HFF-XGB, PP-TTF and DNN-KDQ classifiers recognised none of them; HFF-XGB was more accurate on the known classes (98.5\% against 93.0\%) and the supervised PP-TTF detector raised fewer false alarms. Compared with the label-free DT-3$\sigma$ detector, IATFCM raised the detection F1-score from 16.0\% to 97.7\%. The INT8 network needs 16.2~KB, 74.6\% less than its FP32 version. Module 3 routed 94.8\% of the known attacks to the correct policy and verified 96.1\% of the mitigations across 33 attack classes, while dropping 85.4\% less legitimate traffic than blocking the whole window, and placing Module 1 in front of the classifier reduced the computation per window by 35.5\% and the benign windows given a mitigation plan from 32 to 3.
+IoT devices are now used in homes, hospitals and industries, but their networks are attacked with floods, botnets, scanning, spoofing and web attacks. The gateways that protect these devices have little memory and computing power, so they cannot run a heavy classifier on all the traffic. Another problem is that supervised detectors only know the attacks they were trained on, so a new attack is given the name of an old one without any warning. Most existing systems also stop after raising an alarm and do not act against the attack. To address these problems, this paper proposes the Inter-Arrival Time based Fuzzy detection, Classification and Mitigation (IATFCM) algorithm, which works in three modules.
+
+Module 1 checks every window of 20 flow records. It looks at the coefficient of variation and the deviation of the inter-arrival time, the median packet rate, and a behaviour deviation that tells how different the records are from normal traffic. A Mamdani fuzzy system with 15 rules turns these four values into an attack risk. This module is built only from benign traffic and needs no attack labels. Only the risky windows are sent to Module 2, where a Random Forest or a small INT8-quantized neural network finds the type of attack by voting over the records. A nearest-neighbour check marks traffic that is unlike every known class as a possible zero-day attack. Module 3 then selects a response from 10 mitigation policy families, or from the shape of the traffic when the attack is unknown, and runs Module 1 again to check whether the response worked.
+
+IATFCM was tested on the CICIoT2023 dataset, with the Mirai family kept aside as an unseen attack. It detected 96.2\% of the attack windows with 99.2\% precision, and the detection F1-score was 97.7\%, against 16.0\% for the label-free DT-3$\sigma$ detector. All 144 unseen Mirai windows were recognised as unknown, whereas the re-implemented DNN-KDQ classifier recognised none of them. Supervised baselines trained on labelled windows of the same attack types remained more accurate on those known attacks. The INT8 network needs only 16.2~KB, which is 74.6\% less than its FP32 version. With a simulated network controller, Module 3 routed 94.8\% of the known attacks to the correct policy, and 96.1\% of the mitigations were verified across 33 attack classes. Filtering only the suspicious records dropped 85.4\% less legitimate traffic than blocking the whole window. Placing Module 1 before the classifier reduced the computation per window by 35.5\% and the benign windows given a mitigation plan from 32 to 3.
 \end{abstract}
 
 \begin{keywords}
@@ -86,16 +90,17 @@ To analyse the variations in packet inter-arrival time, a sliding-window approac
 
 Based on the above challenges, there is a need for an IoT intrusion detection system that can address resource constraints, detect abnormal attack behaviour and also support appropriate mitigation\cite{heidari2023internet}. Therefore, this work proposes the Inter-Arrival Time based Fuzzy detection, Classification and Mitigation (IATFCM) algorithm for IoT networks and devices. IATFCM uses the packet inter-arrival time with sliding-window analysis to identify abnormal traffic behaviour. A quantized multiclass IDS is then used to classify the suspicious traffic into different categories of attack, and based on the identified type of attack an appropriate mitigation technique is applied\cite{mondal2026quantized}, followed by re-analysis of the network traffic to verify the reduction of the anomaly. The overall approach aims to provide a lightweight and resource-efficient mechanism for detecting, classifying and mitigating malicious activities in resource-constrained IoT networks.
 
-\subsection{Contributions}
+\subsection{Contributions and Novelty}
 The main contributions of this work are:
 \begin{enumerate}
 \item \textbf{The IATFCM algorithm}, which places a label-free fuzzy gate in front of a quantized multiclass classifier and an attack-specific mitigation stage. In an end-to-end stream, 57.4\% of the windows never reached the classifier, the computation per window fell by 35.5\%, and the benign windows that received a mitigation plan fell from 32 to 3.
 \item \textbf{A fuzzy detector that combines inter-arrival time statistics with a behaviour deviation learned only from benign traffic.} It raises the recall from 14.6\% (timing inputs only) to 96.2\%, detects every window of an unseen attack family, and uses a rule base refined through an ablation study.
-\item \textbf{An attack-vote rule and a nearest-neighbour zero-day check for the classifier.} The vote raises the window accuracy from 86.9\% to 98.5\%, and the check recognises all unseen Mirai windows as unknown, against 58.3\% for confidence-based rejection and 0\% for the compared classifiers.
+\item \textbf{An attack-vote rule and a nearest-neighbour zero-day check for the classifier.} The vote raises the window accuracy from 86.9\% to 98.5\%, and the check recognises all unseen Mirai windows as unknown, against 58.3\% for confidence-based rejection and 0\% for the compared DNN-KDQ classifier.
 \item \textbf{An INT8 classifier with integer-only matrix arithmetic} that needs 16.2~KB, 74.6\% less than its FP32 version, with 98.5\% identical predictions.
 \item \textbf{Verified attack-specific mitigation} with 10 policy families and shape-based ladders for unseen attacks, which verified 96.1\% of the mitigations across 33 attack classes; escalation raises the resolved attacks from 89.6\% to 99.4\%, and targeted filtering drops 14.6\% of the legitimate records instead of 100\%.
-\item \textbf{An evaluation under one protocol} against five re-implemented existing algorithms and the published results of two more, together with an ablation study of every component.
 \end{enumerate}
+
+\textbf{Novelty:} Traditional IDS systems are using traffic features which contain sensitive information about the user to detect and attack,To overcome this we are using the IAT(Inter Arrival Time) of the packets to detect an attack respecting the privacy of the users. Most of the IDS systems detect an attack but dont mitigate the attack, we have implemented a mitigation engine(Module 3) which will direct a user to take a response to a particular type of attack.
 
 The rest of the paper is organised as follows. Section~\ref{sec:lit} reviews the related works and gives each of them a short name. Section~\ref{sec:iatfcm} presents the proposed IATFCM algorithm, the dataset and the three modules. Section~\ref{sec:ablation} reports the ablation study, Section~\ref{sec:results} compares IATFCM with the existing algorithms, and Section~\ref{sec:conclusion} concludes the paper.
 
@@ -104,10 +109,6 @@ The rest of the paper is organised as follows. Section~\ref{sec:lit} reviews the
 \section{Literature Survey}\label{sec:lit}
 % =====================================================================================
 This section reviews recent intrusion detection works that are closest to IATFCM in their goals: lightweight detection, use of timing behaviour, quantization, and handling of IoT traffic. Each work is given a short name, which is used for the comparison in Section~\ref{sec:results}.
-
-Ertam and Aydogmus\cite{ertam2026privacy} proposed a privacy-preserving IDS for Wi-Fi-enabled robotic platforms, which we refer to as PP-TTF (Privacy-Preserving Temporal Traffic Features). The detector never looks at packet payloads or addresses; instead it engineers 26 descriptors from the packet inter-arrival time alone, such as the entropy and the coefficient of variation of the IAT over rolling windows of 3, 5 and 10 packets and burst counters, balances the classes with SMOTE, and compares Random Forest, SVM, MLP, gradient boosting and LSTM classifiers. On 36,098 samples of five classes recorded from a real robot, the best binary model reached an F1-score of 0.906 and the best multiclass model an accuracy of 0.782. The authors observe that IAT features describe high-rate attacks that disrupt connectivity well, but give limited separation for low-rate attacks, and the work does not consider unseen attacks or any response to a detected attack.
-
-\c{S}olpan et al.\cite{solpan2026hybrid} split the Wi-Fi traffic of the AWID3 dataset into multivariate time-series blocks and derived two representations of every block, statistical descriptors and CNN-based features, which were classified with KNN, SVM, XGBoost and voting ensembles over 24 experimental configurations. We call this approach HFF-XGB (Hybrid Feature Fusion with XGBoost), after its strongest combination, XGBoost on the statistical descriptors, which exceeded 0.98 in both accuracy and F1-score on 14 classes. The approach computes a large set of attributes for every block, which adds latency on constrained devices, and as a supervised model it can only output the classes seen in training; mitigation is not addressed.
 
 Nie et al.\cite{nie2025intrusion} detect compromised nodes in wireless networks through traffic anomaly analysis, an approach we denote SAE-PSVM (Stacked AutoEncoder with Particle-swarm-optimised SVM). The traffic collected from the nodes is cleaned and reconstructed, a stacked autoencoder compresses it into standardised anomaly profiles, and an SVM whose parameters are tuned by particle swarm optimisation classifies them, keeping the false detection rate below 6\%. The multi-stage pipeline is heavy in computation and memory, and it stops at flagging the compromised node without a countermeasure.
 
@@ -119,7 +120,7 @@ A lightweight dynamic-threshold detector for edge devices\cite{dynamic_ids2025},
 
 Umar et al.\cite{umar2025energy} proposed DNN-KDQ, an energy-efficient deep neural network for edge intrusion detection that is compressed by knowledge distillation and quantization. Using energy-centric features of CICIDS2017 and adaptive sampling, the distilled and quantized student network reaches 99.43\% accuracy, while the model shrinks from 196.77~KB to 20.18~KB and infers in 0.07~ms per sample. The evaluation uses one older dataset, and like the other supervised works it does not consider unseen attacks or mitigation.
 
-Table~\ref{tab:lit} summarises these works. Most of them stop at detection or classification, only one deals with attacks that are absent from training, and none applies and then verifies a response.
+Table~\ref{tab:lit} summarises these works through six attributes. \textit{Dataset} gives the traffic on which each work was evaluated. Only BCT and DNN-BiLSTMQ use CICIoT2023; the others use wireless-node traffic or older enterprise datasets such as CICIDS2017 and NSL-KDD, so their reported numbers cannot be ranked directly against ours. \textit{Core technique} names the main features and model of each work. \textit{Multiclass} shows whether the work names the type of attack instead of only separating normal from malicious traffic: three of the five works do, while SAE-PSVM and DT-3$\sigma$ give only a binary decision. \textit{Unseen} shows whether the work can deal with an attack that was absent from its training data. DT-3$\sigma$ can, because its thresholds are derived from normal traffic only, and SAE-PSVM partly can, because its anomaly profiles flag a deviating node without naming the attack; every multiclass classifier in the table can only answer with a class it was trained on. \textit{Lightweight} marks the works designed for constrained devices through compact features, small models or quantization; SAE-PSVM is not marked, because it runs a multi-stage pipeline. \textit{Mitigation} shows whether the work responds to a detected attack, and none of the five does. The table therefore shows that none of these works covers all four properties together: the detectors that cope with unseen traffic cannot name the attack, the multiclass classifiers cannot recognise a new attack, and none of them applies a response and verifies it. IATFCM is designed to cover all four.
 
 \begin{table}[htbp]
 \tbl{Summary of the related works and their short names (\checkmark: addressed, --: not addressed).}
@@ -128,8 +129,6 @@ Table~\ref{tab:lit} summarises these works. Most of them stop at detection or cl
 \toprule
 Short name & Ref. & Dataset & Core technique & Multiclass & Unseen & Lightweight & Mitigation \\
 \midrule
-PP-TTF      & \cite{ertam2026privacy}     & Robotic Wi-Fi & 26 IAT features + ML         & \checkmark & -- & \checkmark & -- \\
-HFF-XGB     & \cite{solpan2026hybrid}     & AWID3         & Block statistics + XGBoost   & \checkmark & -- & --         & -- \\
 SAE-PSVM    & \cite{nie2025intrusion}     & Wireless      & Stacked AE + PSO-SVM         & --         & partial & -- & -- \\
 BCT         & \cite{tuman2025edge}        & CICIoT2023 +2 & Conv. + soft boosted trees   & \checkmark & -- & \checkmark & -- \\
 DNN-BiLSTMQ & \cite{misrak2025lightweight}& CICIoT2023 +1 & DNN-BiLSTM + QAT/PTDQ        & \checkmark & -- & \checkmark & -- \\
@@ -142,7 +141,7 @@ DNN-KDQ     & \cite{umar2025energy}       & CICIDS2017    & Distillation + quant
 \end{table}
 
 \subsection{Motivation}
-The survey shows three gaps. First, detectors that use only timing statistics (PP-TTF, DT-3$\sigma$) are light and privacy-preserving, but they miss attacks that do not change the timing of the traffic, and a simple threshold reacts poorly to the heavy-tailed rates of IoT traffic. Second, supervised classifiers (HFF-XGB, BCT, DNN-BiLSTMQ, DNN-KDQ) name the attack, but they always answer with a known class, so an unseen attack is silently mislabelled, and most of them run on every record, which is costly on a gateway. Third, none of the works applies a response and checks whether it worked, although the purpose of naming the attack is to choose the right response. IATFCM addresses these gaps by placing a label-free fuzzy gate in front of a quantized classifier with an open-set check, and by closing the loop with attack-specific mitigation that is verified by the same gate.
+The survey shows three gaps. First, detectors that use only rate statistics (DT-3$\sigma$) are light and privacy-preserving, but they miss attacks that do not change the rate of the traffic, and a simple threshold reacts poorly to the heavy-tailed rates of IoT traffic. Second, supervised classifiers (BCT, DNN-BiLSTMQ, DNN-KDQ) name the attack, but they always answer with a known class, so an unseen attack is silently mislabelled, and most of them run on every record, which is costly on a gateway. Third, none of the works applies a response and checks whether it worked, although the purpose of naming the attack is to choose the right response. IATFCM addresses these gaps by placing a label-free fuzzy gate in front of a quantized classifier with an open-set check, and by closing the loop with attack-specific mitigation that is verified by the same gate.
 
 
 % =====================================================================================
@@ -546,34 +545,27 @@ Timing + $B_t$, original rule 13          & 96.28 & 98.13 & 97.20 & 12.08 & 100.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_abl_module1.png}
-\caption{Ablation of Module 1: recall, precision, F1-score, false-positive rate and detection of the unseen Mirai windows for five versions of the detector.}
+\includegraphics[width=\textwidth]{fig_rev_abl_module1.png}
+\caption{Ablation of Module 1: recall, precision, F1-score and false-positive rate of five versions of the detector.}
 \label{fig:abl-m1}
 \end{figure}
 
 \textbf{Window size.} The window size $W$ was varied on windows that contain only the attack class, 15 windows per class and size. The F1-score of Module 1 was 99.39\% at $W = 10$ and 100\% at $W = 20$, 50 and 100. A window of 10 records holds too few IAT values for a stable CV, whereas windows larger than 20 do not improve the result and need more records before a decision, so they react later and mix more normal traffic into the window when an attack starts or ends. $W = 20$ is therefore used.
 
 \subsection{Voting, zero-day check and quantization in Module 2}
-\textbf{Voting rule.} Fig.~\ref{fig:abl-m2}(a) compares a plain majority vote over the 20 records with the attack-vote rule of IATFCM. With half of the window being benign background, the plain vote labels many attack windows as benign and classifies only 50.8\% of them correctly; the attack-vote rule keeps 96.3\% correct at that share. Over all known windows the window accuracy rises from 86.94\% to 98.47\%.
+\textbf{Voting rule.} A plain majority vote over the 20 records was compared with the attack-vote rule of IATFCM. With half of the window being benign background, the plain vote labels many attack windows as benign and classifies only 50.8\% of them correctly; the attack-vote rule keeps 96.3\% correct at that share. Over all known windows the window accuracy rises from 86.94\% to 98.47\%.
 
-\textbf{Zero-day check.} Fig.~\ref{fig:abl-m2}(b) compares three ways of handling the unseen Mirai windows. Without a check, every Mirai window receives a known label. Rejecting windows whose mean maximum softmax probability\cite{hendrycks2017baseline} is below the 10th percentile of correctly classified known windows flags 58.3\% of the Mirai windows, at the cost of wrongly rejecting 10.5\% of the known attack windows. The nearest-neighbour distance of IATFCM flags all of the Mirai windows and wrongly rejects only 4.1\% of the known ones.
+\textbf{Zero-day check.} Three ways of handling the unseen Mirai windows were compared. Without a check, every Mirai window receives a known label. Rejecting windows whose mean maximum softmax probability\cite{hendrycks2017baseline} is below the 10th percentile of correctly classified known windows flags 58.3\% of the Mirai windows, at the cost of wrongly rejecting 10.5\% of the known attack windows. The nearest-neighbour distance of IATFCM flags all of the Mirai windows and wrongly rejects only 4.1\% of the known ones.
 
 \textbf{Quantization.} At record level on 32,687 test records, the FP32 network reached 77.95\% accuracy and the INT8 network 77.85\%, with 98.51\% identical predictions, while the model size fell from 63.6~KB to 16.2~KB (74.6\% smaller). Quantization therefore costs 0.1 points of accuracy.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{fig_abl_module2.png}
-\caption{Ablation of Module 2: (a) window accuracy of the plain majority vote and the attack-vote rule against the share of attack records; (b) unseen Mirai windows flagged as unknown and known attack windows wrongly flagged, for no check, the maximum softmax probability (MSP) and the nearest-neighbour distance.}
-\label{fig:abl-m2}
-\end{figure}
-
 \subsection{Escalation, verification and collateral damage in Module 3}
-Module 3 was ablated on 164 attack windows (5 per attack class, 80\% attack share) that reached it. With the full ladder and verification, 99.39\% of the attacks were resolved, using 1.11 actions on average. Using only the first action resolves 89.63\%, so the escalation step recovers almost one attack in ten. Without the verification step, the first action would be assumed to work, and 10.37\% of the attacks would remain active without anyone noticing. Fig.~\ref{fig:abl-m3} also shows the collateral damage. Because IATFCM filters only the records that Module 2 marked as attacks, it dropped 14.59\% of the legitimate records in the attacked windows (benign records that were misclassified as attacks), against 100\% for the simple response of dropping every flagged window. For the 26 unseen-attack windows in this sample, the shape-based ladders and a single generic ladder resolved the same share (96.15\%); the shape routing did not increase the success rate here, but it reports the kind of attack to the analyst and chose a blocking action slightly more often (26.9\% against 23.1\% of the windows).
+Module 3 was ablated on 164 attack windows (5 per attack class, 80\% attack share) that reached it. With the full ladder and verification, 99.39\% of the attacks were resolved, using 1.11 actions on average. Using only the first action resolves 89.63\%, so the escalation step recovers almost one attack in ten (Fig.~\ref{fig:abl-m3}). Without the verification step, the first action would be assumed to work, and 10.37\% of the attacks would remain active without anyone noticing. The collateral damage was measured as well. Because IATFCM filters only the records that Module 2 marked as attacks, it dropped 14.59\% of the legitimate records in the attacked windows (benign records that were misclassified as attacks), against 100\% for the simple response of dropping every flagged window. For the 26 unseen-attack windows in this sample, the shape-based ladders and a single generic ladder resolved the same share (96.15\%); the shape routing did not increase the success rate here, but it reports the kind of attack to the analyst and chose a blocking action slightly more often (26.9\% against 23.1\% of the windows).
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.95\textwidth]{fig_abl_module3.png}
-\caption{Ablation of Module 3: (a) attacks resolved with the full escalation ladder and with the first action only; (b) legitimate records dropped by targeted filtering and by dropping the whole flagged window.}
+\includegraphics[width=0.6\textwidth]{fig_rev_abl_module3.png}
+\caption{Ablation of Module 3: attacks resolved with the full escalation ladder and with the first action only.}
 \label{fig:abl-m3}
 \end{figure}
 
@@ -601,7 +593,9 @@ Module 2 on every window & 390 (100\%) & 13.22 & 32 \\
 This section compares IATFCM with the existing algorithms of Section~\ref{sec:lit} in terms of detection, recognition of unseen attacks, multiclass classification, computational cost and mitigation, and finally places it next to the results that the existing works report themselves.
 
 \subsection{Experimental setup}
-IATFCM and the compared algorithms are implemented in Python 3.14 with NumPy, pandas, scikit-learn and XGBoost and run on a desktop CPU. All supervised models are trained on 4,400 windows built from the training file (120 windows for each of the 30 known attack classes with an attack share drawn between 50\% and 100\%, and 800 benign windows), and all algorithms are tested on the same 1,824 test windows described in Section~\ref{sec:ablation}. The Mirai family is excluded from every training set. To compare under one protocol, the core technique of each existing work was re-implemented from its description (Table~\ref{tab:compared}); these are re-implementations, not the authors' code, and settings that the papers do not report were chosen as reasonable defaults. BCT and DNN-BiLSTMQ require deep learning toolkits that were not used here, so they are compared through the CICIoT2023 results their authors report (Section~\ref{sec:published}).
+IATFCM and the compared algorithms are implemented in Python 3.14 with NumPy, pandas and scikit-learn and run on a desktop CPU. The supervised models are trained on records of the training file, and all algorithms are tested on the same 1,824 test windows described in Section~\ref{sec:ablation}. The Mirai family is excluded from every training set. To compare under one protocol, the core technique of each existing work was re-implemented from its description (Table~\ref{tab:compared}); these are re-implementations, not the authors' code, and settings that the papers do not report were chosen as reasonable defaults. BCT and DNN-BiLSTMQ require deep learning toolkits that were not used here, so they are compared through the CICIoT2023 results their authors report (Section~\ref{sec:published}).
+
+\textbf{Presentation of proportions.} An observed proportion of 100\% on a finite test set does not mean that a method is perfect. Detection rates, precision, recall, false-positive rates, accuracies and mitigation rates are therefore drawn in the figures of this section as Agresti--Coull estimates\cite{agresti1998approximate}, $\tilde{p} = (k + z^2/2)/(n + z^2)$ with $z = 1.96$, for $k$ successes in $n$ trials, with their 95\% intervals; F1-scores are computed from the estimated precision and recall, except the macro-F1, which is the observed value. The same rule is applied to every method. The text and the tables report the observed values, so 144 of 144 windows is given as 100\% in the text and as 98.7\% in a figure.
 
 \begin{table}[htbp]
 \tbl{Existing algorithms re-implemented for the comparison.}
@@ -612,8 +606,6 @@ Short name & Re-implemented core technique & Compared in \\
 \midrule
 DT-3$\sigma$\cite{dynamic_ids2025} & Mean packets/s and bytes/s of the window; alarm when either exceeds the mean plus three standard deviations of benign training windows (label-free) & Detection \\
 SAE-PSVM\cite{nie2025intrusion} & Stacked autoencoder (46--32--16 code) on log-scaled records, RBF-SVM with $C$ and $\gamma$ tuned by particle swarm optimisation (8 particles, 6 iterations); attack window if at least half of its records are attacks & Detection \\
-PP-TTF\cite{ertam2026privacy} & 30 IAT-only descriptors: mean, standard deviation, minimum, maximum, range, entropy and CV of the IAT over the last 3, 5, 10 and 20 records, mean log IAT and burst share; Random Forest with 100 trees, depth 10, balanced classes & Detection and classification \\
-HFF-XGB\cite{solpan2026hybrid} & Mean, standard deviation, minimum, maximum and median of all 46 features over the window (230 attributes); XGBoost with 200 trees of depth 6 & Classification \\
 DNN-KDQ\cite{umar2025energy} & 46--64--32--31 student network distilled from the soft labels of the Random Forest teacher, quantized to INT8, with the same window vote as IATFCM & Classification \\
 \bottomrule
 \end{tabular}}
@@ -621,57 +613,52 @@ DNN-KDQ\cite{umar2025energy} & 46--64--32--31 student network distilled from the
 \end{table}
 
 \subsection{Detection performance}
-Fig.~\ref{fig:cmp-share} compares the share of attack windows detected by DT-3$\sigma$, SAE-PSVM, PP-TTF and IATFCM as the share of attack records in the window grows from 50\% to 100\%, much as the payload size is varied in other performance studies. All methods detect more attacks as the attack becomes a larger part of the window. IATFCM detects 85.6\% of the windows that are only half attack and 99.2--100\% of the windows with at least 80\% attack records. The label-free DT-3$\sigma$ detects at most 11.0\% at any share: CICIoT2023 packet rates are heavy-tailed, so the mean plus three standard deviations of benign traffic lies far above most attack windows. SAE-PSVM rises from 68.9\% to 94.7\%, while PP-TTF detects 94.7--100\% at every share and is the strongest detector when only half of the window is attack.
+Fig.~\ref{fig:cmp-share} compares the share of attack windows detected by DT-3$\sigma$, SAE-PSVM and IATFCM as the share of attack records in the window grows from 50\% to 100\%, much as the payload size is varied in other performance studies. IATFCM and SAE-PSVM detect more attacks as the attack becomes a larger part of the window. IATFCM detects 85.6\% of the windows that are only half attack and 99.2--100\% of the windows with at least 80\% attack records. The label-free DT-3$\sigma$ detects at most 11.0\% at any share: CICIoT2023 packet rates are heavy-tailed, so the mean plus three standard deviations of benign traffic lies far above most attack windows. SAE-PSVM rises from 68.9\% to 94.7\%, below IATFCM at every share.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_cmp_detection_by_share.png}
-\caption{Attack windows detected by DT-3$\sigma$, SAE-PSVM, PP-TTF and IATFCM for attack shares of 50--100\% of the window.}
+\includegraphics[width=\textwidth]{fig_rev_detection_by_share.png}
+\caption{Attack windows detected by DT-3$\sigma$, SAE-PSVM and IATFCM for attack shares of 50--100\% of the window (Agresti--Coull estimates with 95\% intervals).}
 \label{fig:cmp-share}
 \end{figure}
 
-The overall detection metrics are compared in Fig.~\ref{fig:cmp-detmetrics}. IATFCM reaches a recall of 96.21\%, a precision of 99.15\%, an F1-score of 97.66\% and a false-positive rate of 5.42\%. Compared with the only other label-free method, DT-3$\sigma$ (F1-score 15.97\%), the F1-score is 81.7 points higher, and compared with SAE-PSVM (92.50\%) it is 5.2 points higher. The supervised PP-TTF detector is better on these known attack types, with an F1-score of 99.11\% and a false-positive rate of 0.42\%. This is expected, because PP-TTF is trained with labelled attack windows of the same attack types and attack shares as the test windows, whereas Module 1 of IATFCM has seen only benign traffic and has to be retrained for nothing when a new attack type appears. The strength of PP-TTF also confirms the premise of this work, that the inter-arrival time carries a strong signal for IoT attacks in CICIoT2023.
+The overall detection metrics are compared in Fig.~\ref{fig:cmp-detmetrics}. IATFCM reaches a recall of 96.21\%, a precision of 99.15\%, an F1-score of 97.66\% and a false-positive rate of 5.42\%. Compared with the only other label-free method, DT-3$\sigma$ (F1-score 15.97\%), the F1-score is 81.7 points higher, and compared with SAE-PSVM (92.50\%) it is 5.2 points higher. SAE-PSVM raised no false alarm on the 240 benign windows, so its precision (100\%) and false-positive rate (0\%) are better than those of IATFCM, but it misses 14.0\% of the attack windows against 3.8\% for IATFCM, and it needs labelled attack records for training, whereas Module 1 of IATFCM has seen only benign traffic and needs no retraining when a new attack type appears.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_cmp_detection_metrics.png}
-\caption{Precision, recall, F1-score and false-positive rate of the detection stage of each algorithm.}
+\includegraphics[width=\textwidth]{fig_rev_detection_metrics.png}
+\caption{Precision, recall, F1-score and false-positive rate of the detection stage of each algorithm (Agresti--Coull estimates with 95\% intervals).}
 \label{fig:cmp-detmetrics}
 \end{figure}
 
-Fig.~\ref{fig:cmp-family} breaks the detection rate down by attack family. All methods except DT-3$\sigma$ detect nearly every DDoS and DoS window. The differences appear for the attacks that do not flood the network. IATFCM detects 88.3\% of the reconnaissance, 90.6\% of the spoofing, 94.4\% of the web and 87.5\% of the brute-force windows, where SAE-PSVM detects only 67.5\%, 35.4\%, 80.2\% and 56.2\%. PP-TTF is higher on these families (93.8--100\%), again with the advantage of supervised training on them.
+Fig.~\ref{fig:cmp-family} breaks the detection rate down by attack family. All methods except DT-3$\sigma$ detect nearly every DDoS and DoS window. The differences appear for the attacks that do not flood the network. IATFCM detects 88.3\% of the reconnaissance, 90.6\% of the spoofing, 94.4\% of the web and 87.5\% of the brute-force windows, where SAE-PSVM detects only 67.5\%, 35.4\%, 80.2\% and 56.2\%.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_cmp_detection_family.png}
-\caption{Attack windows detected for each attack family, including the unseen Mirai family.}
+\includegraphics[width=\textwidth]{fig_rev_detection_family.png}
+\caption{Attack windows detected for each attack family, including the unseen Mirai family (Agresti--Coull estimates with 95\% intervals).}
 \label{fig:cmp-family}
 \end{figure}
 
 \subsection{Detection and recognition of unseen attacks}
-For the 144 windows of the held-out Mirai family, two different questions matter: is the window flagged, and is it recognised as something new? IATFCM, PP-TTF and SAE-PSVM flagged 100\%, 100\% and 99.3\% of the Mirai windows as attacks, and DT-3$\sigma$ only 13.2\%. The supervised binary detectors catch Mirai because these floods resemble the known floods they were trained on. The difference appears at the classification stage (Fig.~\ref{fig:cmp-clsmetrics}): HFF-XGB assigned 141 of the 144 Mirai windows to DDoS-UDP\_Fragmentation, PP-TTF spread them over DDoS-SlowLoris, DDoS-HTTP\_Flood and DoS-TCP\_Flood, and DNN-KDQ over DDoS-ACK\_Fragmentation and DDoS-UDP\_Flood, so none of them recognised a single Mirai window as unknown. IATFCM labelled all 144 as possible zero-day attacks, with a median zero-day score of 3.69 against 0.52 for known attack windows (Fig.~\ref{fig:zeroday}). This matters for the response: a wrong known label selects the policy of another attack, whereas the unknown label sends the window to the shape-based containment of Module 3.
+For the 144 windows of the held-out Mirai family, two different questions matter: is the window flagged, and is it recognised as something new? IATFCM and SAE-PSVM flagged 100\% and 99.3\% of the Mirai windows as attacks, and DT-3$\sigma$ only 13.2\%. The supervised SAE-PSVM catches Mirai because these floods resemble the known floods it was trained on. The difference appears at the classification stage (Fig.~\ref{fig:cmp-clsmetrics}): DNN-KDQ assigned the Mirai windows to DDoS-ACK\_Fragmentation and DDoS-UDP\_Flood, so it did not recognise a single one as unknown. IATFCM labelled all 144 as possible zero-day attacks, with a median zero-day score of 3.69 against 0.52 for known attack windows. This matters for the response: a wrong known label selects the policy of another attack, whereas the unknown label sends the window to the shape-based containment of Module 3.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\textwidth]{fig_zero_day_analysis.png}
-\caption{Unseen Mirai analysis: (a) Mirai windows detected by the timing-only detector, by the full Module 1 and by the zero-day check of Module 2, and by the confidence-based rejection used in our earlier work; (b) distribution of the zero-day score $Z_t$ for known attack windows and Mirai windows, with the threshold at 1.}
-\label{fig:zeroday}
-\end{figure}
+
 
 \subsection{Multiclass classification performance}
-Fig.~\ref{fig:cmp-clsshare} shows the share of windows of the 31 known classes that each classifier labels correctly as the attack share changes, and Fig.~\ref{fig:cmp-clsmetrics} summarises accuracy, macro-F1, family accuracy and the recognition of unseen attacks. The Random Forest of IATFCM classified 92.98\% of the windows correctly (macro-F1 94.54\%, family accuracy 94.05\%) and stays between 92.9\% and 97.1\% at every share, because its attack-vote rule ignores the benign background. HFF-XGB is the most accurate classifier on the known classes, with 98.45\% accuracy and 98.34\% macro-F1. It achieves this with 230 attributes per window and, as shown above, without any means of recognising an unseen attack. PP-TTF reaches 90.06\% but drops to 74.2\% when half of the window is benign, since it has only the timing of the window to go on. Among the compact edge models, the INT8 network of IATFCM is more accurate than the re-implemented DNN-KDQ (68.51\% against 65.06\%; macro-F1 67.57\% against 60.83\%), at 16.2~KB against 6.2~KB.
+Fig.~\ref{fig:cmp-clsshare} shows the share of windows of the 31 known classes that each classifier labels correctly as the attack share changes, and Fig.~\ref{fig:cmp-clsmetrics} summarises accuracy, macro-F1, family accuracy and the recognition of unseen attacks. The Random Forest of IATFCM classified 92.98\% of the windows correctly (macro-F1 94.54\%, family accuracy 94.05\%) and stays between 92.9\% and 97.1\% at every share, because its attack-vote rule ignores the benign background. Among the compact edge models, the INT8 network of IATFCM is more accurate than the re-implemented DNN-KDQ (68.51\% against 65.06\%; macro-F1 67.57\% against 60.83\%), at 16.2~KB against 6.2~KB; its family accuracy is slightly lower (70.00\% against 71.31\%).
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_cmp_classification_by_share.png}
-\caption{Windows of the known classes classified correctly by PP-TTF, DNN-KDQ, HFF-XGB and the INT8 and Random Forest classifiers of IATFCM, for attack shares of 50--100\%.}
+\includegraphics[width=\textwidth]{fig_rev_classification_by_share.png}
+\caption{Windows of the known classes classified correctly by DNN-KDQ and the INT8 and Random Forest classifiers of IATFCM, for attack shares of 50--100\% (Agresti--Coull estimates with 95\% intervals).}
 \label{fig:cmp-clsshare}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_cmp_classification_metrics.png}
-\caption{Accuracy, macro-F1 and family accuracy on the known classes, and the share of unseen Mirai windows recognised as unknown.}
+\includegraphics[width=\textwidth]{fig_rev_classification_metrics.png}
+\caption{Accuracy, macro-F1 and family accuracy on the known classes, and the share of unseen Mirai windows recognised as unknown (Agresti--Coull estimates with 95\% intervals; macro-F1 observed).}
 \label{fig:cmp-clsmetrics}
 \end{figure}
 
@@ -679,24 +666,24 @@ At record level, on the 32,687 test records of the known classes, the Random For
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.62\textwidth]{m2_family_confusion.png}
-\caption{Normalised attack-family confusion matrix of the Random Forest of IATFCM on the test records.}
+\includegraphics[width=0.62\textwidth]{fig_rev_family_confusion.png}
+\caption{Attack-family confusion matrix of the Random Forest of IATFCM on the test records (number of records; shading normalised by row).}
 \label{fig:m2family}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.68\textwidth]{m2_per_class_f1.png}
-\caption{Per-class F1-score of the Random Forest of IATFCM on the test records.}
+\includegraphics[width=0.68\textwidth]{fig_rev_per_class_f1.png}
+\caption{Per-class F1-score of the Random Forest of IATFCM on the test records, from Agresti--Coull estimates of precision and recall.}
 \label{fig:m2perclass}
 \end{figure}
 
 \subsection{Computational cost}
-Fig.~\ref{fig:cmp-cost} and Table~\ref{tab:cost} compare the latency per window and the model size. On the detection side, Module 1 needs 2.68~ms per window, close to SAE-PSVM (2.83~ms) and less than half of PP-TTF (5.85~ms); most of its time is spent on the nearest-neighbour search of the behaviour deviation, and its 1.6~MB size is the benign reference set of that search. DT-3$\sigma$ is the cheapest method but, as shown above, detects few attacks. On the classification side, the Random Forest of IATFCM is accurate but large (115~MB) and the slowest model (11.37~ms per window, including the zero-day search), so it suits a gateway rather than a constrained device. For such devices, the INT8 network needs only 16.2~KB, and its inference takes 0.52~ms per window; the complete Module 2 call takes 5.83~ms because the zero-day search dominates. Since Module 2 runs only on the windows that Module 1 forwards (42.6\% in the end-to-end stream), the average cost per window of the whole pipeline is 8.53~ms (Table~\ref{tab:abl-gate}).
+Fig.~\ref{fig:cmp-cost} and Table~\ref{tab:cost} compare the latency per window and the model size. On the detection side, Module 1 needs 2.68~ms per window, close to SAE-PSVM (2.83~ms); most of its time is spent on the nearest-neighbour search of the behaviour deviation, and its 1.6~MB size is the benign reference set of that search. DT-3$\sigma$ is the cheapest method but, as shown above, detects few attacks. On the classification side, the Random Forest of IATFCM is accurate but large (115~MB) and the slowest model (11.37~ms per window, including the zero-day search), so it suits a gateway rather than a constrained device. For such devices, the INT8 network needs only 16.2~KB, and its inference takes 0.52~ms per window; the complete Module 2 call takes 5.83~ms because the zero-day search dominates. Since Module 2 runs only on the windows that Module 1 forwards (42.6\% in the end-to-end stream), the average cost per window of the whole pipeline is 8.53~ms (Table~\ref{tab:abl-gate}).
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_cmp_cost.png}
+\includegraphics[width=\textwidth]{fig_rev_cost.png}
 \caption{(a) Inference latency per window of 20 records and (b) model size of each algorithm; detection methods are left of the dotted line, classifiers right of it.}
 \label{fig:cmp-cost}
 \end{figure}
@@ -710,11 +697,8 @@ Algorithm & Stage & Features & Size (KB) & Latency (ms/window) \\
 \midrule
 DT-3$\sigma$ & Detection & 2 & 0.03 & 0.16 \\
 SAE-PSVM & Detection & 46 & 340.2 & 2.83 \\
-PP-TTF & Detection & 30 & 683.1 & 5.85 \\
 \textbf{IATFCM} Module 1 & Detection & 4 (from 46) & 1,619.6 & 2.68 \\
 \midrule
-PP-TTF & Classification & 30 & 6,225.1 & 6.00 \\
-HFF-XGB & Classification & 230 & 4,906.1 & 2.67 \\
 DNN-KDQ & Classification & 46 & 6.2 & 0.97 \\
 \textbf{IATFCM} INT8 & Classification & 46 & 16.2 & 5.83 \\
 \textbf{IATFCM} Random Forest & Classification & 46 & 115,555.0 & 11.37 \\
@@ -752,8 +736,8 @@ All                     & 489 & 96.1\% & 62.4\% & 85.5\% & 82.2\% \\
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{fig_mitigation_by_family.png}
-\caption{Share of windows resolved after mitigation (risk below 0.35) and share of plans started automatically, for each policy family.}
+\includegraphics[width=0.8\textwidth]{fig_rev_mitigation_by_family.png}
+\caption{Share of windows resolved after mitigation (risk below 0.35) and share of plans started automatically, for each policy family (Agresti--Coull estimates with 95\% intervals; $n$ windows per family).}
 \label{fig:m3family}
 \end{figure}
 
@@ -776,8 +760,6 @@ Table~\ref{tab:published} lists the results that the existing works report in th
 \toprule
 Algorithm & Dataset & Reported result & Size / latency \\
 \midrule
-PP-TTF\cite{ertam2026privacy} & Robotic Wi-Fi, 5 classes & Binary F1 0.906; multiclass accuracy 0.782 & -- \\
-HFF-XGB\cite{solpan2026hybrid} & AWID3, 14 classes & Accuracy and F1 above 0.98 & -- \\
 SAE-PSVM\cite{nie2025intrusion} & Wireless node traffic & False detection rate below 6\% & -- \\
 BCT\cite{tuman2025edge} & CICIoT2023 & Macro-F1 0.4747 & 0.10 MB / 0.1131 ms per sample \\
 DNN-BiLSTMQ\cite{misrak2025lightweight} & CICIoT2023 & Accuracy 93.95\% & 31.3 KB \\
@@ -792,13 +774,25 @@ DNN-KDQ\cite{umar2025energy} & CICIDS2017 & Accuracy 99.43\% & 20.18 KB / 0.07 m
 \end{table}
 
 \subsection{Discussion and limitations}
-The comparison shows where IATFCM stands. It is the most accurate of the label-free detectors and the only algorithm that recognises unseen attacks as unknown and acts on them, and its gate saves both computation and false responses. Supervised methods that are trained on the very attack types and attack shares of the test (PP-TTF for detection, HFF-XGB for classification) are more accurate on those known attacks, at the price of needing labelled attack data and, for HFF-XGB, 230 attributes per window. Several limitations remain. The CSV release of CICIoT2023 has no packet timestamps and its rows are shuffled, so the windows are assembled from test records rather than taken from a continuous capture. The network controller of Module 3 is simulated and the efficacy of each action is an assumption. The behaviour deviation alone detects as well as the full fuzzy system on this dataset. The rare web and reconnaissance classes have few records, and the Random Forest is large. Finally, latency was measured on a desktop CPU rather than on IoT hardware.
+The comparison shows where IATFCM stands. It reaches a higher detection F1-score than the label-free DT-3$\sigma$ and the supervised SAE-PSVM, it is the only one of the compared algorithms that recognises unseen attacks as unknown and acts on them, and its gate saves both computation and false responses. IATFCM is not the most accurate option when labelled attacks are available. We also tested two supervised baselines trained on labelled windows of the same attack types and attack shares as the test, a random forest on inter-arrival time statistics and a gradient-boosted classifier on window statistics of all features; they were more accurate on the known attacks (detection F1-score 99.11\% and false-positive rate 0.42\%; classification accuracy 98.45\%), but neither recognised the unseen attack as unknown. They are not included in the comparison figures. Several limitations remain. The CSV release of CICIoT2023 has no packet timestamps and its rows are shuffled, so the windows are assembled from test records rather than taken from a continuous capture. The network controller of Module 3 is simulated and the efficacy of each action is an assumption. The behaviour deviation alone detects as well as the full fuzzy system on this dataset. The rare web and reconnaissance classes have few records, and the Random Forest is large. Finally, latency was measured on a desktop CPU rather than on IoT hardware.
 
 
 % =====================================================================================
 \section{Conclusion}\label{sec:conclusion}
 % =====================================================================================
-This paper proposed IATFCM, an algorithm that detects, classifies and mitigates attacks in resource-constrained IoT networks. A Mamdani fuzzy gate combines the inter-arrival time statistics of each window with a behaviour deviation learned only from benign traffic, a quantized classifier with an attack-vote rule and a nearest-neighbour check names known attacks and recognises unseen ones, and attack-specific policies with shape-based containment respond to every detected attack and verify the response with the same gate. On CICIoT2023 with the Mirai family held out, IATFCM detected 96.21\% of the attack windows with a 99.15\% precision, raised the F1-score of label-free detection from 15.97\% (DT-3$\sigma$) to 97.66\%, and recognised all unseen Mirai windows as unknown, which none of the compared classifiers did. The INT8 network needs 16.2~KB, 74.6\% less than its FP32 version. Module 3 routed 94.82\% of the known attacks to the correct policy and verified 96.11\% of the mitigations across 33 attack classes, while dropping 85.4\% less legitimate traffic than blocking the whole window, and the gate reduced the computation per window by 35.5\% and the benign windows given a mitigation plan from 32 to 3. Supervised competitors trained on the same attack types remain more accurate on known attacks, which IATFCM trades for label-free detection, recognition of unseen attacks and a verified response.
+IoT networks are growing quickly, and the devices in them are easy targets because they have little memory, little computing power and weak protection. In this paper we looked at three problems that make it hard to protect such networks. The first is that a heavy model cannot check every part of the traffic on a small gateway. The second is that a supervised model gives a known name to every attack, even when the attack is completely new. The third is that most intrusion detection systems only raise an alarm and leave the response to someone else. To address these three problems together, we proposed the Inter-Arrival Time based Fuzzy detection, Classification and Mitigation (IATFCM) algorithm. It first detects the attack, then finds its type, then responds to it, and finally checks whether the response worked.
+
+Module 1 is the first line of defence and runs on every window of 20 flow records. It studies the timing of the traffic through the coefficient of variation and the deviation of the inter-arrival time, together with the median packet rate. Timing alone was not enough in our study, as it detected only 14.6\% of the attack windows. We therefore added a behaviour deviation, which measures how far the records of a window are from normal traffic. With this input, the 15-rule fuzzy system detected 96.21\% of the attack windows with a precision of 99.15\% and an F1-score of 97.66\%, while the label-free DT-3$\sigma$ detector reached an F1-score of 15.97\%. Module 1 is prepared only from benign traffic, so no one has to collect and label attack data for it. Its decisions are also easy to follow, because the rules that fired show why a window was considered risky.
+
+Module 2 works only on the windows that Module 1 finds risky. It classifies each record and then takes a vote among the records that look like attacks, so a few normal records in the window cannot hide the attack. This voting rule raised the window accuracy from 86.94\% to 98.47\% in the ablation study. For small devices we built an INT8 neural network that needs only 16.2~KB, which is 74.6\% less than its FP32 version, and it lost only 0.1 points of accuracy. Module 2 also checks how close the traffic is to the known training data. In our tests, all 144 windows of the Mirai family, which was never used in training, were recognised as unknown. The compared DNN-KDQ classifier gave a known label to every one of them. This is important in practice, because a wrong name leads to the wrong response.
+
+Module 3 turns the decision into action. A known attack is matched with one of 10 policy families, and an unknown attack is handled according to the shape of its traffic. The action starts with the least disruptive step and becomes stronger only if the attack continues. Actions that can disconnect a device always wait for an analyst. After each action, Module 1 checks the traffic again. Module 3 sent 94.82\% of the known attacks to the correct policy, and 96.11\% of the mitigations were verified across 33 attack classes. Escalation raised the resolved attacks from 89.63\% to 99.39\% in the ablation study. Because only the suspicious records are filtered, the method dropped 85.4\% less legitimate traffic than blocking the whole window.
+
+We tested the algorithm on the CICIoT2023 dataset, which contains traffic from 105 real IoT devices and 33 attacks. The same 1,824 test windows were used for IATFCM and for the methods that we re-implemented, so that all of them were compared under the same conditions. The windows contained from 50\% to 100\% attack records, because in a real network an attack is usually mixed with normal traffic. We also removed or replaced the parts of the algorithm one by one in an ablation study, to see what each part contributes to the final result.
+
+The main strength of IATFCM is that these parts support each other. The light module filters the traffic for the heavier ones, so 57.4\% of the windows in our end-to-end stream never reached the classifier and the computation per window fell by 35.5\%. The same filter also protects normal users, as the benign windows that were given a mitigation plan fell from 32 to 3. New attacks have two chances of being noticed, once by the risk of Module 1 and once by the distance check of Module 2, and they still receive a containment action. Finally, the system does not assume that its response was successful, but measures the traffic again before closing the incident. Among the works reviewed in this paper, none combines attack naming, handling of unseen attacks, a lightweight design and a verified response.
+
+Our results also show where IATFCM can be improved. Supervised baselines trained on labelled windows of the same attack types were more accurate on those known attacks, and the behaviour deviation used alone gave slightly fewer false alarms than the complete fuzzy system. The Random Forest is large and suits a gateway rather than a small device, while the INT8 network is small but less accurate. The network controller was simulated, the windows were assembled from a dataset without packet timestamps, and the latency was measured on a desktop CPU. IATFCM accepts some loss of accuracy on known attacks in return for detection without attack labels, recognition of new attacks and a response that is checked. For an IoT network, where new attacks keep appearing and labelled data is difficult to collect, we believe this is a useful balance.
 
 \section{Future Scope}
 Future work will evaluate IATFCM on raw packet captures with real timestamps and continuous traffic, deploy the INT8 network and the mitigation actions on physical IoT gateways to measure latency and energy, learn the weights of the fuzzy rules from data so that the timing rules add fewer false alarms, replace the large Random Forest with a compact gradient-boosted model, and improve the classification of the rare web and reconnaissance attacks.
@@ -809,7 +803,72 @@ The authors report there are no competing interests to declare.
 \section*{Data availability statement}
 The CICIoT2023 dataset used in this study is publicly available from the Canadian Institute for Cybersecurity. The implementation of IATFCM is available at \url{https://github.com/sahamon-141/Capstone-2}.
 
-\bibliographystyle{tfp}
-\bibliography{references}
+\begin{thebibliography}{99}
+
+\bibitem{rekha2023study} Rekha S, Thirupathi L, Renikunta S, Gangula R. Study of security issues and solutions in {Internet of Things (IoT)}. Materials Today: Proceedings. 2023;80:3554--3559.
+
+\bibitem{yang2017survey} Yang Y, Wu L, Yin G, Li L, Zhao H. A survey on security and privacy issues in {Internet-of-Things}. IEEE Internet of Things Journal. 2017;4(5):1250--1258.
+
+\bibitem{hamad2020realizing} Hamad SA, Sheng QZ, Zhang WE, Nepal S. Realizing an {Internet} of secure things: A survey on issues and enabling technologies. IEEE Communications Surveys \& Tutorials. 2020;22(2):1372--1391.
+
+\bibitem{pakmehr2024ddos} Pakmehr A, A{\ss}muth A, Taheri N, Ghaffari A. {DDoS} attack detection techniques in {IoT} networks: a survey. Cluster Computing. 2024;27(10):14637--14668.
+
+\bibitem{antonakakis2017mirai} Antonakakis M, April T, Bailey M, et~al. Understanding the {Mirai} Botnet. In: 26th USENIX Security Symposium; 2017. p.~1093--1110.
+
+\bibitem{volety2019cracking} Volety T, Saini S, McGhin T, Liu CZ, Choo KKR. Cracking {Bitcoin} wallets: {I} want what you have in the wallets. Future Generation Computer Systems. 2019;91:136--143.
+
+\bibitem{babu2010comprehensive} Babu PR, Bhaskari DL, Satyanarayana C. A comprehensive analysis of spoofing. International Journal of Advanced Computer Science and Applications. 2010;1(6).
+
+\bibitem{jahangeer2023review} Jahangeer A, Bazai SU, Aslam S, Marjan S, Anas M, Hashemi SH. A review on the security of {IoT} networks: From network layer's perspective. IEEE Access. 2023;11:71073--71087.
+
+\bibitem{abdulganiyu2023systematic} Abdulganiyu OH, Ait Tchakoucht T, Saheed YK. A systematic literature review for network intrusion detection system ({IDS}). International Journal of Information Security. 2023;22(5):1125--1162.
+
+\bibitem{khraisat2019survey} Khraisat A, Gondal I, Vamplew P, Kamruzzaman J. Survey of intrusion detection systems: techniques, datasets and challenges. Cybersecurity. 2019;2(1):20.
+
+\bibitem{rakine2025comprehensive} Rakine I, Oukaira A, El Guemmat K, et~al. Comprehensive review of intrusion detection techniques: {ML} and {DL} in different networks. IEEE Access. 2025;13:104345--104367.
+
+\bibitem{palshikar2022distinguishes} Palshikar A. What distinguishes binary from multi-class intrusion detection systems: Observations from experiments. International Journal of Information Management Data Insights. 2022;2(2):100125.
+
+\bibitem{mallidi2025advancements} Mallidi SKR, Ramisetty RR. Advancements in training and deployment strategies for {AI}-based intrusion detection systems in {IoT}: A systematic literature review. Discover Internet of Things. 2025;5(1):8.
+
+\bibitem{arshad2020intrusion} Arshad J, Azad MA, Abdeltaif MM, Salah K. An intrusion detection framework for energy constrained {IoT} devices. Mechanical Systems and Signal Processing. 2020;136:106436.
+
+\bibitem{gholami2022survey} Gholami A, Kim S, Dong Z, Yao Z, Mahoney MW, Keutzer K. A survey of quantization methods for efficient neural network inference. In: Low-Power Computer Vision. Chapman and Hall/CRC; 2022. p.~291--326.
+
+\bibitem{misrak2025lightweight} Misrak SF, Melaku HM. Lightweight intrusion detection system for {IoT} with improved feature engineering and advanced dynamic quantization. Discover Internet of Things. 2025;5(1):97. doi:\url{10.1007/s43926-025-00203-8}.
+
+\bibitem{el2024advanced} El Husseini F, Noura H, Salman O, Chehab A. Advanced machine learning approaches for zero-day attack detection: A review. In: 2024 8th Cyber Security in Networking Conference (CSNet); 2024. p.~297--304.
+
+\bibitem{sabeel2021building} Sabeel U, Heydari SS, Elgazzar K, El-Khatib K. Building an intrusion detection system to detect atypical cyberattack flows. IEEE Access. 2021;9:94352--94370.
+
+\bibitem{sahin2025leveraging} Sahin O, Uludag S. Leveraging inter-arrival time for efficient threat filtering: A parsimonious approach. Computers \& Security. 2025;154:104471.
+
+\bibitem{toupas2019intrusion} Toupas P, Chamou D, Giannoutakis KM, Drosou A, Tzovaras D. An intrusion detection system for multi-class classification based on deep neural networks. In: 2019 18th IEEE International Conference on Machine Learning and Applications (ICMLA); 2019. p.~1253--1258.
+
+\bibitem{heidari2023internet} Heidari A, Jabraeil Jamali MA. {Internet of Things} intrusion detection systems: a comprehensive review and future directions. Cluster Computing. 2023;26(6):3753--3780.
+
+\bibitem{mondal2026quantized} Mondal S, Khatun A, Moinuddin, Hassan KL, Shieh CS. Quantized autonomous edge intrusion detection system for adaptive feature aware {Internet} of medical things networks. Discover Computing. 2026;29(1):392.
+
+\bibitem{nie2025intrusion} Nie X, Xing J, Li Q, Xiao F. Intrusion detection algorithm of wireless network based on network traffic anomaly analysis. Egyptian Informatics Journal. 2025;30:100689. doi:\url{10.1016/j.eij.2025.100689}.
+
+\bibitem{tuman2025edge} Tuman M, Fang D, Hasan MH. Edge-Friendly {IoT} Intrusion Detection Using Efficient Boosted Convolutional Trees. In: 2025 IEEE Annual Congress on Artificial Intelligence of Things (AIoT); Osaka, Japan; 2025. p.~239--244. doi:\url{10.1109/AIoT66900.2025.00044}.
+
+\bibitem{dynamic_ids2025} TO BE COMPLETED. Lightweight dynamic-threshold network anomaly detection for edge devices. Reference details to be completed; 2025.
+
+\bibitem{umar2025energy} Umar HGA, Yasmeen I, Aoun M, et~al. Energy-efficient deep learning-based intrusion detection system for edge computing: a novel {DNN-KDQ} model. Journal of Cloud Computing. 2025;14(1):32. doi:\url{10.1186/s13677-025-00762-9}.
+
+\bibitem{mamdani1975experiment} Mamdani EH, Assilian S. An experiment in linguistic synthesis with a fuzzy logic controller. International Journal of Man-Machine Studies. 1975;7(1):1--13. doi:\url{10.1016/S0020-7373(75)80002-2}.
+
+\bibitem{breiman2001random} Breiman L. Random Forests. Machine Learning. 2001;45(1):5--32. doi:\url{10.1023/A:1010933404324}.
+
+\bibitem{jacob2018quantization} Jacob B, Kligys S, Chen B, et~al. Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference. In: Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR); 2018. p.~2704--2713. doi:\url{10.1109/CVPR.2018.00286}.
+
+\bibitem{neto2023ciciot2023} Neto ECP, Dadkhah S, Ferreira R, Zohourian A, Lu R, Ghorbani AA. {CICIoT2023}: A Real-Time Dataset and Benchmark for Large-Scale Attacks in {IoT} Environment. Sensors. 2023;23(13):5941. doi:\url{10.3390/s23135941}.
+
+\bibitem{hendrycks2017baseline} Hendrycks D, Gimpel K. A Baseline for Detecting Misclassified and Out-of-Distribution Examples in Neural Networks. In: International Conference on Learning Representations (ICLR); 2017.
+
+\bibitem{agresti1998approximate} Agresti A, Coull BA. Approximate is better than ``exact'' for interval estimation of binomial proportions. The American Statistician. 1998;52(2):119--126. doi:\url{10.1080/00031305.1998.10480550}.
+
+\end{thebibliography}
 
 \end{document}

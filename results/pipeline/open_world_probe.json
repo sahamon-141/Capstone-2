@@ -1,0 +1,135 @@
+{
+  "open_set": {
+    "IATFCM-RF": {
+      "open_set_accuracy": 0.9353070175438597,
+      "open_set_macro_f1": 0.9416794253979098,
+      "unknown_f1": 0.8252148997134671
+    },
+    "IATFCM-INT8": {
+      "open_set_accuracy": 0.7099780701754386,
+      "open_set_macro_f1": 0.6788924304380124,
+      "unknown_f1": 0.7783783783783784
+    },
+    "HFF-XGB": {
+      "open_set_accuracy": 0.9067982456140351,
+      "open_set_macro_f1": 0.9334066825111287,
+      "unknown_f1": 0.0
+    },
+    "PP-TTF (cls)": {
+      "open_set_accuracy": 0.8294956140350878,
+      "open_set_macro_f1": 0.8457276155390712,
+      "unknown_f1": 0.0
+    },
+    "DNN-KDQ": {
+      "open_set_accuracy": 0.5992324561403509,
+      "open_set_macro_f1": 0.5633121034472686,
+      "unknown_f1": 0.0
+    }
+  },
+  "lofo": {
+    "PP-TTF": {
+      "DDoS": {
+        "recall": 1.0,
+        "fpr": 0.0125
+      },
+      "DoS": {
+        "recall": 1.0,
+        "fpr": 0.0125
+      },
+      "Recon": {
+        "recall": 0.7958333333333333,
+        "fpr": 0.0
+      },
+      "Spoofing": {
+        "recall": 1.0,
+        "fpr": 0.008333333333333333
+      },
+      "Web": {
+        "recall": 0.9375,
+        "fpr": 0.004166666666666667
+      },
+      "BruteForce": {
+        "recall": 1.0,
+        "fpr": 0.008333333333333333
+      }
+    },
+    "SAE-PSVM": {
+      "DDoS": {
+        "recall": 0.9010416666666666,
+        "fpr": 0.0
+      },
+      "DoS": {
+        "recall": 0.9739583333333334,
+        "fpr": 0.0
+      },
+      "Recon": {
+        "recall": 0.5291666666666667,
+        "fpr": 0.0
+      },
+      "Spoofing": {
+        "recall": 0.16666666666666666,
+        "fpr": 0.0
+      },
+      "Web": {
+        "recall": 0.18055555555555555,
+        "fpr": 0.0
+      },
+      "BruteForce": {
+        "recall": 0.3958333333333333,
+        "fpr": 0.0
+      }
+    },
+    "IATFCM": {
+      "DDoS": {
+        "recall": 0.9982638888888888,
+        "fpr": 0.05416666666666667
+      },
+      "DoS": {
+        "recall": 1.0,
+        "fpr": 0.05416666666666667
+      },
+      "Recon": {
+        "recall": 0.8833333333333333,
+        "fpr": 0.05416666666666667
+      },
+      "Spoofing": {
+        "recall": 0.90625,
+        "fpr": 0.05416666666666667
+      },
+      "Web": {
+        "recall": 0.9444444444444444,
+        "fpr": 0.05416666666666667
+      },
+      "BruteForce": {
+        "recall": 0.875,
+        "fpr": 0.05416666666666667
+      }
+    },
+    "DT-3sigma": {
+      "DDoS": {
+        "recall": 0.13541666666666666,
+        "fpr": 0.025
+      },
+      "DoS": {
+        "recall": 0.13541666666666666,
+        "fpr": 0.025
+      },
+      "Recon": {
+        "recall": 0.008333333333333333,
+        "fpr": 0.025
+      },
+      "Spoofing": {
+        "recall": 0.03125,
+        "fpr": 0.025
+      },
+      "Web": {
+        "recall": 0.034722222222222224,
+        "fpr": 0.025
+      },
+      "BruteForce": {
+        "recall": 0.0,
+        "fpr": 0.025
+      }
+    }
+  }
+}

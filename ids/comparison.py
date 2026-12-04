@@ -292,11 +292,47 @@ def main():
             "zero_day_flagged_unknown": float(df[df.held_out][m].astype(str).str.startswith("Unknown").mean()),
             "mirai_assigned_to": df[df.held_out][m].astype(str).value_counts().head(4).to_dict(),
         }
+    out["open_set"] = open_set_metrics(df, cls_m)
     (METRICS_DIR / "comparison_metrics.json").write_text(json.dumps(out, indent=2, default=float))
     print(json.dumps({k: {m: {kk: (round(vv, 4) if isinstance(vv, float) else vv) for kk, vv in d.items()
                               if not isinstance(vv, dict)} for m, d in out[k].items()} for k in ("detection", "classification")}, indent=1))
     print(json.dumps({m: {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()} for m, r in res.items()}, indent=1))
 
 
+def open_set_metrics(df, methods):
+    """Open-world view of the classifiers: all test windows are scored, and the correct answer for
+    a window of the held-out (unseen) family is "Unknown", so there are 31 known labels + Unknown."""
+    truth = np.where(df.held_out, "Unknown", df.label).astype(str)
+    out = {}
+    for m in methods:
+        pred = df[m].astype(str).map(lambda s: "Unknown" if s.startswith("Unknown") else s).to_numpy()
+        f1 = {}
+        for c in sorted(set(truth)):
+            tp = int(((pred == c) & (truth == c)).sum()); fp = int(((pred == c) & (truth != c)).sum())
+            fn = int(((pred != c) & (truth == c)).sum())
+            f1[c] = 2 * tp / max(2 * tp + fp + fn, 1)
+        known = truth != "Unknown"
+        out[m] = {"accuracy": float((pred == truth).mean()), "macro_f1": float(np.mean(list(f1.values()))),
+                  "unknown_f1": float(f1["Unknown"]),
+                  "known_windows_flagged_unknown": int(((pred == "Unknown") & known).sum()),
+                  "known_windows": int(known.sum()), "unseen_windows": int((~known).sum())}
+    return out
+
+
+def add_open_set_only():
+    """Add the open-set metrics to an existing comparison_metrics.json from the saved per-window
+    predictions, without retraining the models (so the measured latencies stay unchanged)."""
+    df = pd.read_csv(METRICS_DIR / "comparison_per_window.csv")
+    path = METRICS_DIR / "comparison_metrics.json"
+    out = json.loads(path.read_text())
+    out["open_set"] = open_set_metrics(df, ["IATFCM-RF", "IATFCM-INT8", "HFF-XGB", "PP-TTF (cls)", "DNN-KDQ"])
+    path.write_text(json.dumps(out, indent=2, default=float))
+    print(json.dumps(out["open_set"], indent=1))
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--open-set-only" in sys.argv:
+        add_open_set_only()
+    else:
+        main()
